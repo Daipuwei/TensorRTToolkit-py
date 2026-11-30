@@ -3,22 +3,25 @@
 本指南从零开始：**创建虚拟环境 → 安装依赖 → 安装 TensorRT/pycuda → 验证**。
 本工具集的核心是 ONNX → TensorRT 转换，因此 **TensorRT 是主流程依赖**（非可选）。
 
-全部命令已在 TensorRT 8.6.1 + CUDA 11.8 + RTX 3090 环境实测通过。
+已在 TensorRT 8.6.1（CUDA 11.8）与 TensorRT 10.16（CUDA 12.x）两套 RTX 3090 环境实测通过。
 
 > 若使用现成的 Docker 镜像（含 CUDA/cuDNN 预装环境），可跳过第 2 节的系统依赖
 > 部分，容器启动方式见 `docker/init_docker.sh`。
 
 ## 1. 环境要求
 
-| 项目 | 要求 |
-|---|---|
-| 操作系统 | Ubuntu 20.04+ |
-| GPU | NVIDIA GPU + 驱动 ≥ 525 |
-| CUDA | 11.8（需与 TensorRT 版本匹配） |
-| cuDNN | 8.x |
-| TensorRT | 8.6+（建议 8.6.1；INT4/FP8/BF16 需更高版本，见「PRECISION.md」） |
-| Python | 3.8+（建议 3.8.19） |
-| pip | ≥ 21.3（支持 PEP 660 可编辑安装） |
+本项目支持两套 TensorRT 环境，按需选择其一：
+
+| 项目 | TensorRT 8.6.1 环境 | TensorRT 10.16 环境 |
+|---|---|---|
+| 操作系统 | Ubuntu 20.04+ | Ubuntu 20.04+ |
+| GPU | NVIDIA GPU + 驱动 ≥ 525 | NVIDIA GPU + 驱动 ≥ 525 |
+| CUDA | 11.8 | 12.x（实测 12.9） |
+| cuDNN | 8.x | 8.x / 9.x |
+| TensorRT | 8.6.1 | 10.16.1 |
+| Python | 3.8（实测 3.8.19） | 3.13（实测 3.13.18） |
+| pycuda | 2020.1 | 2026.1（Python 3.13）/ 2022.2.2（Python 3.8） |
+| pip | ≥ 21.3（支持 PEP 660 可编辑安装） | ≥ 21.3 |
 
 ## 2. 从零安装流程
 
@@ -47,12 +50,14 @@ pip install -e . --trusted-host mirrors.aliyun.com
 
 ### 2.3 安装 TensorRT 与 pycuda（主流程）
 
-TensorRT 的 python 包不发布在 PyPI，需从
-[TensorRT 官网](https://developer.nvidia.com/tensorrt) 下载与 CUDA 版本匹配的
-安装包（本环境为 TensorRT 8.6.1 + CUDA 11.8）并解压：
+TensorRT 8.x 与 10.x 安装方式不同：**8.x 需从 tar 包装 wheel，10.x 可直接 pip 安装**。
+
+#### 2.3.1 TensorRT 8.6.1（CUDA 11.8 + Python 3.8）
+
+从 [TensorRT 官网](https://developer.nvidia.com/tensorrt) 下载 8.6.1 安装包并解压：
 
 ```bash
-# 1) 解压安装包（以 8.6.1 为例，按实际文件名调整）
+# 1) 解压安装包（按实际文件名调整）
 tar -zxvf /path/to/TensorRT-8.6.1.6.Linux.x86_64-gnu.cuda-11.8.tar.gz
 cd /path/to/TensorRT-8.6.1.6/
 
@@ -63,14 +68,32 @@ pip install python/tensorrt-8.6.1-cp38-none-linux_x86_64.whl
 pip install graphsurgeon/graphsurgeon-0.4.6-py2.py3-none-any.whl
 pip install onnx_graphsurgeon/onnx_graphsurgeon-0.3.12-py2.py3-none-any.whl
 
-# 3) 设置环境变量（写入 ~/.bashrc 持久生效，按实际解压路径调整）
+# 3) 设置环境变量（按实际解压路径调整）
 export TENSORRT_ROOT=/path/to/TensorRT-8.6.1.6/
 export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/path/to/TensorRT-8.6.1.6/lib
-source ~/.bashrc
 ```
 
-本容器内 TensorRT 已按上述流程安装（库位于 `/opt/3rdparty/tensorrt/lib`），
-直接使用即可。
+#### 2.3.2 TensorRT 10.16（CUDA 12.x + Python 3.13）
+
+TensorRT 10 可直接 pip 安装（发布在 PyPI）：
+
+```bash
+conda activate deploy
+
+# 1) 安装 TensorRT 10（标准 PyPI 无对应版本时加 --extra-index-url https://pypi.nvidia.com）
+pip install nvidia-tensorrt==10.16.1
+
+# 2) 安装 pycuda（需从源码编译，指定 CUDA_HOME 指向 CUDA toolkit）
+export CUDA_HOME=/usr/local/cuda
+export PATH=/usr/local/cuda/bin:$PATH
+pip install pycuda   # 2026.1（Python 3.13）；若 Python 3.8 用 pycuda==2022.2.2
+
+# 3) 设置环境变量（TensorRT 库路径，按实际安装位置调整）
+export TENSORRT_ROOT=/opt/3rdparty/tensorrt
+export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/opt/3rdparty/tensorrt/lib
+```
+
+> 本容器内两套环境均已按上述流程安装，TensorRT 库均位于 `/opt/3rdparty/tensorrt/lib`。
 
 ### 2.4 环境变量与 .bashrc 陷阱
 
@@ -83,7 +106,7 @@ source ~/.bashrc
 ## 3. 验证安装
 
 ```bash
-# 1) 环境变量生效后导入 TensorRT（应打印 8.6.1）
+# 1) 环境变量生效后导入 TensorRT（应打印 8.6.1 或 10.16.1）
 export LD_LIBRARY_PATH=/opt/3rdparty/tensorrt/lib:$LD_LIBRARY_PATH
 python -c "import tensorrt; print(tensorrt.__version__)"
 
@@ -101,8 +124,8 @@ python tensorrt_toolkit/utils/logger_utils.py
 
 | 现象 | 原因与处置 |
 |---|---|
-| `import tensorrt` 报 libnvinfer.so.8 找不到 | 未设置 TensorRT 库路径，见 2.3/2.4 |
-| `import pycuda` 报错 | pycuda 未安装或与 CUDA 版本不匹配，重装 `pip install pycuda==2020.1` |
+| `import tensorrt` 报 libnvinfer.so 找不到 | 未设置 TensorRT 库路径（8.x 是 libnvinfer.so.8、10.x 是 libnvinfer.so.10），见 2.3/2.4 |
+| `import pycuda` 报错 | pycuda 未安装或与 CUDA/Python 版本不匹配：8.6.1 用 `pycuda==2020.1`，10.16 + Python 3.13 用 `pycuda`（2026.1，编译需 CUDA_HOME） |
 | `import loguru` 报 ModuleNotFoundError | 基础依赖未装，`pip install -e .` 或 `pip install loguru` |
 | 转换启动即 Segmentation fault | 交互式终端 LD_LIBRARY_PATH 被 3rdparty 库污染，检查 .bashrc |
 | pip 安装超时/无候选版本 | 镜像为 http 需加 `--trusted-host mirrors.aliyun.com` |

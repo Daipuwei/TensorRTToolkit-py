@@ -18,8 +18,8 @@ TRT_LOGGER = trt.Logger(trt.Logger.VERBOSE)
 
 class CalibratorBase:
     """
-    int8/int4 calibrator 的公共逻辑（get_batch/get_batch_size/read/write cache），
-    由 TensorRTInt8Calibrator(int8) 与 TensorRTInt4Calibrator(int4) 复用，避免重复实现。
+    INT8 calibrator 的公共逻辑（get_batch/get_batch_size/read/write cache），
+    由 TensorRTInt8Calibrator 复用，避免重复实现。
     """
 
     def __init__(self, calibration_dataloader, calibrator_table_path):
@@ -89,34 +89,6 @@ class TensorRTInt8Calibrator(CalibratorBase, trt.IInt8EntropyCalibrator2):
         """
         trt.IInt8EntropyCalibrator2.__init__(self)
         CalibratorBase.__init__(self, calibration_dataloader, calibrator_table_path)
-
-
-if hasattr(trt, 'IInt4EntropyCalibrator2'):
-    class TensorRTInt4Calibrator(CalibratorBase, trt.IInt4EntropyCalibrator2):
-        """
-        这是TensorRT模型INT4量化校准类（需要TensorRT 9.0+，IInt4EntropyCalibrator2才存在）
-        """
-
-        def __init__(self, calibration_dataloader, calibrator_table_path):
-            """
-            这是TensorRT模型INT4量化校准类的初始化函数
-            Args:
-                calibration_dataloader: 量化数据集加载器
-                calibrator_table_path: 校准量化表文件路径
-            """
-            trt.IInt4EntropyCalibrator2.__init__(self)
-            CalibratorBase.__init__(self, calibration_dataloader, calibrator_table_path)
-
-        def get_quantization_tensors(self):
-            """
-            这是获取需要做INT4量化的张量名列表的函数
-            Returns:
-                张量名列表（空列表表示由TensorRT自动决定量化张量）
-            """
-            return []
-else:
-    # TensorRT < 9.0 无 IInt4EntropyCalibrator2，int4 量化不可用
-    TensorRTInt4Calibrator = None
 
 
 class CalibrationDataloader(object):

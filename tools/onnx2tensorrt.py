@@ -26,7 +26,7 @@ parser.add_argument('--onnx_model_path', type=str, default='./model_data/v2x_yol
 parser.add_argument('--input_shape', type=int, nargs='+',help='input shape')
 parser.add_argument('--model_type', type=str, default="yolov5",
                     help='model type: [yolov5,yolov7,yolov6,yolov8,yolov9,yolov10,yolov11,yolov12,yolov13,ppyoloe,yolox,yolos]')
-parser.add_argument('--mode', type=str, default='fp32', help='tensorrt model mode: [fp32, fp16, int8, bf16, fp8, int4]')
+parser.add_argument('--mode', type=str, default='fp32', help='tensorrt model mode: [fp32, fp16, int8, bf16, fp8]')
 parser.add_argument('--calibrator_image_dir', type=str, default='', help='calibrator imageset directory')
 parser.add_argument('--calibrator_table_path', type=str, default='',
                     help='calibrator table path (default: auto-derived from onnx path)')
@@ -49,15 +49,13 @@ def onnx2tensorrt(opt):
     tensorrt_model_path = onnx_model_path.replace(".onnx",".trt.{0}".format(mode))
     calibrator_image_dir = os.path.abspath(opt.calibrator_image_dir)
     calibrator_table_path = (opt.calibrator_table_path or
-                             onnx_model_path.replace(".onnx", ".int4.table" if mode == 'int4' else ".int8.table"))
+                             onnx_model_path.replace(".onnx", ".int8.table"))
     use_normalize = opt.use_normalize
     data_type = opt.data_type
     logger.configure(log_path="./log.log")
-    if mode in ['int8', 'int4']:
-        calibration_type = 'int8' if mode == 'int8' else 'int4'
+    if mode == 'int8':
         trt_calibrator = build_calibration_dataloader(input_shape,calibrator_image_dir,
-                                                      calibrator_table_path,use_normalize,data_type,model_type,
-                                                      calibration_type=calibration_type)
+                                                      calibrator_table_path,use_normalize,data_type,model_type)
     else:
         trt_calibrator = None
 

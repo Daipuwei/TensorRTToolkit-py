@@ -60,17 +60,19 @@
 - **TensorRT 版本**：
   - W4A16 → **TensorRT-LLM**（英伟达 LLM 推理框架），不走普通 ONNX+trtexec；
   - W4A4 → **ModelOpt**（`--quantize_mode int4`）+ trtexec；
-  - 普通 `--int4` flag 需 TensorRT 9.x，且支持有限。
+  - 普通 `BuilderFlag.INT4`（实测 8.6.1/10.16.1 均无 `IInt4EntropyCalibrator2` 校准器），无法走本项目的 calibrator 路线。
 - **实现**：**不是**「int4 calibrator 一个 flag」，要走 TensorRT-LLM 或 ModelOpt 专用路线。
 
 ### 5. BF16（Brain Float 16）
 
 - **本质**：16 位浮点（1 符号 + 8 指数 + 7 尾数），**指数位和 FP32 一样宽**，动态范围大、精度低。
-- **量化**：无，是「类型重标注」——把模型里某些层权重标成 BF16。
+- **量化**：无（直接降精度到 BF16）。
 - **校准**：无需。
-- **硬件**：Ampere（sm_80+，如 A100 / Jetson Orin）。
-- **TensorRT 版本**：TensorRT 8.6.1 里**没有** `BuilderFlag.BF16`，要靠「改模型权重类型」（onnx_graphsurgeon 插 Cast / ModelOpt autocast）。
-- **实现**：改 ONNX 模型（类型重标注），**不是** `config.flags |= BF16`。
+- **硬件**：Ampere（sm_80+，如 A100 / RTX 30 / Jetson Orin）。
+- **TensorRT 版本**：
+  - TensorRT 8.x：**没有** `BuilderFlag.BF16`，需「类型重标注」（onnx_graphsurgeon 插 Cast / ModelOpt autocast 改权重类型）；
+  - TensorRT 10+：**有** `BuilderFlag.BF16`，直接设 flag 即可（实测 10.16.1 + RTX 3090 转换成功）。
+- **实现**：TensorRT 10+ 用 `config.flags |= BuilderFlag.BF16`（简单 flag）；TensorRT 8.x 需改 ONNX 模型做类型重标注。
 
 ### 6. FP8（8 位浮点）
 
@@ -104,7 +106,7 @@
 |------|:---:|:---:|
 | FP16 | ✅ | ✅ |
 | INT8 | ✅ | ✅ |
-| BF16 | ❌ | ✅（走类型重标注） |
+| BF16 | ❌ | ✅（TRT 10+ 走 flag / 8.x 走类型重标注） |
 | FP8 | ❌ | ❌（需 Ada/Hopper 硬件） |
 | INT4(W4A16) | ❌ | ✅（走 TensorRT-LLM） |
 
@@ -119,7 +121,7 @@
 | FP32 | 默认 | — |
 | FP16 | `BuilderFlag.FP16` | ✅ 是 |
 | INT8 | `BuilderFlag.INT8` + int8 calibrator | ✅ 是 |
-| BF16 | 类型重标注（改 ONNX 权重类型） | ❌ 否 |
+| BF16 | TRT 10+：`BuilderFlag.BF16`；TRT 8.x：类型重标注 | ⚠️ 版本相关 |
 | FP8 | `BuilderFlag.FP8` + 校准（W8A8 scale），需 Ada/Hopper | ❌ 否（要校准） |
 | INT4 | TensorRT-LLM（W4A16）/ ModelOpt（W4A4） | ❌ 否 |
 
@@ -129,7 +131,9 @@
 
 ## 六、当前项目代码的定位
 
-本项目 `converter/model_convert.py` 的 `mode` 已扩展为 `['fp32','fp16','int8','bf16','fp8','int4']`，但：
+本项目 `converter/model_convert.py` 的 `mode` 已扩展为 `['fp32','fp16','int8','bf16','fp8']`，但：
 
 - **fp32 / fp16 / int8**：✅ 正确完整（int8 有 `TensorRTInt8Calibrator`）；
-- **bf16 / fp8 / int4**：⚠️ 占位实现（仅 `hasattr` 防御 + flag），语义不完整——bf16 缺类型重标注、fp8 缺校准、int4 路线错误。真正支持需按本文档第五节的专用路线重做。
+- **bf16**：✅ TensorRT 10+ 已可用（`BuilderFlag.BF16` 直接 flag，实测 RTX 3090 成功，且已加 `min_sm:(8,0)` 硬件检查）；TensorRT 8.x 仍占位（需类型重标注）；
+- **fp8**：⚠️ 占位（`hasattr` 防御 + flag + `min_sm` 硬件检查），缺 W8A8 校准；
+- **int4**：❌ 已移除——`IInt4EntropyCalibrator2` 在 8.6.1/10.16.1 均不存在，而 `BuilderFlag.INT4` 无 Q/DQ 节点时会被 TensorRT 静默忽略（实测产出 FP32 假 int4），故从代码中删除；正确路线是 TensorRT-LLM/ModelOpt 的 Q/DQ 方案（见第四节）。

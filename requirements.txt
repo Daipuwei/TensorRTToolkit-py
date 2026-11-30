@@ -2,9 +2,10 @@
 numpy>=1.21
 opencv-python>=4.5
 loguru
-# ============ TensorRT 推理引擎 ============
-# NVIDIA TensorRT：需匹配驱动/CUDA 版本，安装后设置 LD_LIBRARY_PATH
-# 指向 libnvinfer 所在目录（如 /opt/3rdparty/tensorrt/lib）。实测 8.6.1 可用。
-# tensorrt>=8.6
-# pycuda：需与 TensorRT/CUDA 版本匹配，且要求已安装 GPU 驱动。
+# ============ TensorRT 推理引擎（二选一，详见 docs/INSTALL.md）============
+# NVIDIA TensorRT：需匹配驱动/CUDA 版本，安装后设置 LD_LIBRARY_PATH 指向 libnvinfer 所在目录。
+# 两套实测环境：
+#   TensorRT 8.6.1（CUDA 11.8 + Python 3.8）：tar 包装 wheel + pycuda==2020.1
+#   TensorRT 10.16（CUDA 12.x + Python 3.13）：pip install nvidia-tensorrt + pycuda 2026.1
+# tensorrt
 # pycuda

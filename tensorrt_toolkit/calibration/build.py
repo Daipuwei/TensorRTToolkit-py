@@ -19,7 +19,6 @@
 """
 
 from .base import TensorRTInt8Calibrator
-from .base import TensorRTInt4Calibrator
 from .dataloader import YOLOv5CalibrationDataloader
 from .dataloader import YOLOXCalibrationDataloader
 from .dataloader import YOLOSCalibrationDataloader
@@ -46,8 +45,7 @@ _CALIBRATOR_CLASS_MAP = {
 
 
 def build_calibration_dataloader(input_shape, calibrator_image_dir,
-                                 calibrator_table_path, use_normalize, data_type, model_type,
-                                 calibration_type='int8'):
+                                 calibrator_table_path, use_normalize, data_type, model_type):
     """
     这是构建TensorRT校准集加载器的函数（映射表 + 具名子类方案）
     Args:
@@ -57,9 +55,8 @@ def build_calibration_dataloader(input_shape, calibrator_image_dir,
         use_normalize: 是否使用归一化预处理
         data_type: 数据类型
         model_type: 模型类型
-        calibration_type: 校准类型，'int8'或'int4'，默认'int8'
     Returns:
-        TensorRTInt8Calibrator 或 TensorRTInt4Calibrator 实例
+        TensorRTInt8Calibrator 实例
     """
     calibrator_cls = _CALIBRATOR_CLASS_MAP.get(model_type)
     if calibrator_cls is None:
@@ -67,8 +64,4 @@ def build_calibration_dataloader(input_shape, calibrator_image_dir,
                          .format(model_type, sorted(_CALIBRATOR_CLASS_MAP)))
     dataloader = calibrator_cls(input_shape, calibrator_image_dir,
                                 use_normalize, data_type)
-    if calibration_type == 'int4':
-        if TensorRTInt4Calibrator is None:
-            raise RuntimeError("当前 TensorRT 版本不支持 int4 量化（需要 TensorRT 9.0+）")
-        return TensorRTInt4Calibrator(dataloader, calibrator_table_path)
     return TensorRTInt8Calibrator(dataloader, calibrator_table_path)

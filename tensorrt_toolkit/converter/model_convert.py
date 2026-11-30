@@ -18,14 +18,12 @@ from tensorrt_toolkit.utils import logger
 TRT_LOGGER = trt.Logger(trt.Logger.VERBOSE)
 
 # 精度 → 配置：flag名 + 硬件检查 + calibrator属性 + 是否附带FP16
-# 注：int4 量化需 IInt4EntropyCalibrator2 类型 calibrator（区别于 int8 的 IInt8EntropyCalibrator2）
 _PRECISION_CONFIG = {
     'fp16': {'flag': 'FP16', 'hw_check': 'platform_has_fast_fp16'},
     'int8': {'flag': 'INT8', 'hw_check': 'platform_has_fast_int8',
              'calibrator_attr': 'int8_calibrator', 'also_fp16': True},
-    'bf16': {'flag': 'BF16'},
+    'bf16': {'flag': 'BF16', 'min_sm': (8, 0)},  # BF16 需 Ampere(sm_80)+
     'fp8':  {'flag': 'FP8', 'min_sm': (8, 9)},   # FP8 需 Ada(sm_89)/Hopper
-    'int4': {'flag': 'INT4', 'calibrator_attr': 'int4_calibrator'},
 }
 
 
@@ -36,8 +34,8 @@ def apply_precision(config, builder, mode, calibrator=None):
     Args:
         config: TensorRT builder config 对象
         builder: TensorRT builder 对象
-        mode: 精度类型（fp16/int8/bf16/fp8/int4；fp32 直接返回）
-        calibrator: 校准器（int8/int4 时使用），默认为None
+        mode: 精度类型（fp16/int8/bf16/fp8；fp32 直接返回）
+        calibrator: 校准器（仅 int8 使用），默认为None
     """
     if mode == 'fp32':
         return
@@ -56,7 +54,7 @@ def apply_precision(config, builder, mode, calibrator=None):
             raise RuntimeError("{} 需要 sm_{}{} 及以上硬件，当前 sm_{}{}".format(
                 mode, cfg['min_sm'][0], cfg['min_sm'][1], major, minor))
 
-    # flag 存在性检查（bf16/fp8/int4 各版本支持不同，用 hasattr）
+    # flag 存在性检查（bf16/fp8 各版本支持不同，用 hasattr）
     if not hasattr(trt.BuilderFlag, flag_name):
         raise RuntimeError("当前 TensorRT 版本不支持 {}".format(mode))
 
@@ -78,7 +76,7 @@ def onnx2tensorrt_engine(onnx_model_path, tensorrt_model_path, mode, calibrator=
     Args:
         onnx_model_path: ONNX模型路径
         tensorrt_model_path: TensorRT模型路径
-        mode: TensorRT模型类型，候选值有['fp32','fp16','int8','bf16','fp8','int4']
+        mode: TensorRT模型类型，候选值有['fp32','fp16','int8','bf16','fp8']
         calibrator: INT8校准类实例，默认为None
     Returns:
     """
@@ -145,12 +143,12 @@ def onnx2tensorrt_engine_v8_plus(onnx_model_path, tensorrt_model_path, mode, cal
     Args:
         onnx_model_path: ONNX模型路径
         tensorrt_model_path: TensorRT模型路径
-        mode: TensorRT模型类型，候选值有['fp32','fp16','int8','bf16','fp8','int4']
+        mode: TensorRT模型类型，候选值有['fp32','fp16','int8','bf16','fp8']
         calibrator: INT8校准类实例，默认为None
     Returns:
     """
-    if mode not in ['fp32', 'fp16', 'int8', 'bf16', 'fp8', 'int4']:
-        raise ValueError("mode should be in ['fp32', 'fp16', 'int8', 'bf16', 'fp8', 'int4'], but got {}".format(mode))
+    if mode not in ['fp32', 'fp16', 'int8', 'bf16', 'fp8']:
+        raise ValueError("mode should be in ['fp32', 'fp16', 'int8', 'bf16', 'fp8'], but got {}".format(mode))
     # 初始化相关变量
     network_flags = 1 << int(trt.NetworkDefinitionCreationFlag.EXPLICIT_BATCH)
     if mode == "int8" and calibrator is None:
