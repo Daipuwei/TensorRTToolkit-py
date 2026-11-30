@@ -1,0 +1,10 @@
+# ============ 基础依赖 ============
+numpy>=1.21
+opencv-python>=4.5
+loguru
+# ============ TensorRT 推理引擎 ============
+# NVIDIA TensorRT：需匹配驱动/CUDA 版本，安装后设置 LD_LIBRARY_PATH
+# 指向 libnvinfer 所在目录（如 /opt/3rdparty/tensorrt/lib）。实测 8.6.1 可用。
+# tensorrt>=8.6
+# pycuda：需与 TensorRT/CUDA 版本匹配，且要求已安装 GPU 驱动。
+# pycuda

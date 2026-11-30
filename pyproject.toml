@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tensorrt-toolkit"
+version = "0.1.0"
+description = "ONNX 转 TensorRT 模型转换与 INT8/INT4 量化校准工具集"
+requires-python = ">=3.8"
+dependencies = [
+    "numpy>=1.21",
+    "opencv-python>=4.5",
+    "loguru",
+]
+
+# TensorRT / pycuda 需与驱动、CUDA 版本严格匹配，且通常从 NVIDIA 官方渠道安装，
+# 因此不放入自动安装的 dependencies；安装后设置 LD_LIBRARY_PATH 指向 libnvinfer 所在目录。
+# pycuda 可 pip 安装：pip install -e ".[gpu]"
+[project.optional-dependencies]
+gpu = ["pycuda"]
+# tensorrt 建议：pip install nvidia-tensorrt，或从 NVIDIA TensorRT tar 包安装
+
+[tool.setuptools.packages.find]
+include = ["tensorrt_toolkit*"]

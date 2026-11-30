@@ -9,6 +9,15 @@ import cv2
 from copy import deepcopy
 
 def letterbox(image, resize_shape=(640, 640), color=(114, 114, 114)):
+    """
+    这是对图像进行等比例缩放并填充灰边的函数
+    Args:
+        image: 输入图像，opencv格式
+        resize_shape: 目标尺寸(h,w)，默认(640,640)
+        color: 填充颜色，默认(114,114,114)
+    Returns:
+        letterbox后的图像
+    """
     h, w, _ = image.shape
     input_h,input_w = resize_shape
     # Calculate widht and height and paddings
